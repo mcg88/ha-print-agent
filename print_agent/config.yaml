@@ -1,0 +1,26 @@
+name: Print Agent
+version: "0.1.1"
+slug: print_agent
+description: Polls a print queue over HTTPS and prints its jobs on a network printer found on the local network.
+url: https://github.com/mcg88/ha-print-agent
+arch:
+  - aarch64
+  - amd64
+  - armv7
+init: false
+startup: application
+boot: auto
+# Needed to see the printer's Bonjour/mDNS announcements on the local network.
+host_network: true
+options:
+  server_url: ""
+  token: ""
+  printer_name: ""
+  printer_url: ""
+  poll_seconds: 5
+schema:
+  server_url: url
+  token: password
+  printer_name: "str?"
+  printer_url: "str?"
+  poll_seconds: "int(2,60)"
