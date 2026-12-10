@@ -19,6 +19,7 @@ a fixed IP address.
      network; the **Log** tab lists every printer found.
    - `printer_url`: optional, skips discovery (e.g. `ipp://192.168.1.50:631/ipp/print`).
    - `color`: off (default) prints in grayscale; turn on to print in color.
+   - `quality`: `draft` (default, saves toner), `normal` or `high`. Printers without a draft mode print normally.
 4. Start it. The log shows the printer it chose.
 
 ## Server API

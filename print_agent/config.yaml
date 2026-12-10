@@ -1,5 +1,5 @@
 name: Print Agent
-version: "0.1.2"
+version: "0.1.3"
 slug: print_agent
 description: Polls a print queue over HTTPS and prints its jobs on a network printer found on the local network.
 url: https://github.com/mcg88/ha-print-agent
@@ -19,6 +19,7 @@ options:
   printer_url: ""
   poll_seconds: 5
   color: false
+  quality: draft
 schema:
   server_url: url
   token: password
@@ -26,3 +27,4 @@ schema:
   printer_url: "str?"
   poll_seconds: "int(2,60)"
   color: bool
+  quality: list(draft|normal|high)
