@@ -18,6 +18,7 @@ a fixed IP address.
    - `printer_name`: part of the printer's name or model. Can be left blank when it's the only printer on the
      network; the **Log** tab lists every printer found.
    - `printer_url`: optional, skips discovery (e.g. `ipp://192.168.1.50:631/ipp/print`).
+   - `color`: off (default) prints in grayscale; turn on to print in color.
 4. Start it. The log shows the printer it chose.
 
 ## Server API

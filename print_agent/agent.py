@@ -18,7 +18,7 @@ import time
 import requests
 from zeroconf import IPVersion, ServiceBrowser, ServiceListener, Zeroconf
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 OPTIONS_FILE = "/data/options.json"
 QUEUE = "agent"
 JOB_PDF = "/tmp/print-job.pdf"
@@ -166,10 +166,11 @@ def ensure_queue(uri):
     log(f"CUPS queue '{QUEUE}' -> {uri}")
 
 
-def print_pdf(path, title):
+def print_pdf(path, title, color=False):
     """Prints and waits for CUPS to finish. Raises with the reason on failure."""
     run(["cupsenable", QUEUE])  # a previous failure can leave the queue stopped
-    res = run(["lp", "-d", QUEUE, "-t", title[:100], path])
+    mode = "color" if color else "monochrome"  # monochrome = grayscale (IPP print-color-mode)
+    res = run(["lp", "-d", QUEUE, "-t", title[:100], "-o", f"print-color-mode={mode}", path])
     m = re.search(r"request id is (\S+)", res.stdout)
     if res.returncode != 0 or not m:
         raise RuntimeError(f"lp failed: {(res.stderr or res.stdout).strip()}")
@@ -252,7 +253,7 @@ def main():
                 with open(JOB_PDF, "wb") as f:
                     f.write(pdf.content)
                 ensure_queue(printer["uri"])
-                print_pdf(JOB_PDF, job["title"])
+                print_pdf(JOB_PDF, job["title"], bool(opts.get("color")))
                 result = {"status": "printed", "printer": printer["name"]}
                 log(f"Job {job['id']} printed")
             except Exception as e:  # noqa: BLE001 - report every failure back to the server
