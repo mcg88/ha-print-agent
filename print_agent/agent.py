@@ -14,11 +14,13 @@ import os
 import re
 import subprocess
 import time
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import requests
 from zeroconf import IPVersion, ServiceBrowser, ServiceListener, Zeroconf
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 OPTIONS_FILE = "/data/options.json"
 QUEUE = "agent"
 JOB_PDF = "/tmp/print-job.pdf"
@@ -198,6 +200,36 @@ def print_pdf(path, title, color=False, quality="normal"):
         raise RuntimeError("CUPS dropped the job without completing it")
 
 
+# ---------------------------------------------------------------- active hours
+
+
+def parse_active_hours(opts):
+    """(start_minute, end_minute, zone) from active_hours like "07:00-19:00", or None to run around the clock."""
+    spec = (opts.get("active_hours") or "").strip()
+    if not spec:
+        return None
+    m = re.fullmatch(r"(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})", spec)
+    if not m:
+        log(f"Ignoring active_hours '{spec}': expected HH:MM-HH:MM, e.g. 07:00-19:00")
+        return None
+    h1, m1, h2, m2 = map(int, m.groups())
+    try:
+        zone = ZoneInfo(opts.get("timezone") or "America/Los_Angeles")
+    except Exception:  # noqa: BLE001 - unknown zone name
+        log(f"Unknown timezone '{opts.get('timezone')}', using America/Los_Angeles")
+        zone = ZoneInfo("America/Los_Angeles")
+    return (h1 * 60 + m1, h2 * 60 + m2, zone)
+
+
+def within_hours(hours):
+    start, end, zone = hours
+    now = datetime.now(zone)
+    minute = now.hour * 60 + now.minute
+    if start <= end:
+        return start <= minute < end
+    return minute >= start or minute < end  # window crosses midnight, e.g. 22:00-06:00
+
+
 # ---------------------------------------------------------------- main loop
 
 
@@ -222,7 +254,24 @@ def main():
     last_heartbeat = 0.0
     last_reported = None
 
+    hours = parse_active_hours(opts)
+    if hours:
+        log(f"Active {opts['active_hours']} ({hours[2].key}); no polling outside those hours")
+    sleeping = False
+
     while True:
+        if hours and not within_hours(hours):
+            if not sleeping:
+                log("Outside active hours - pausing until they start")
+                sleeping = True
+            time.sleep(60)
+            continue
+        if sleeping:
+            log("Active hours started - polling again")
+            sleeping = False
+            last_job = time.time()  # poll fast at opening, so anything queued overnight goes out quickly
+            last_reported = None  # send a heartbeat straight away
+
         try:
             if opts.get("printer_url"):
                 printer = {"name": opts.get("printer_name") or opts["printer_url"], "model": "", "uri": opts["printer_url"]}

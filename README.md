@@ -22,6 +22,9 @@ a fixed IP address.
    - `poll_seconds` (default 5) / `idle_poll_seconds` (default 30): how often it checks for jobs - every
      `poll_seconds` for 10 minutes after a job (and after starting), otherwise every `idle_poll_seconds`. The
      first print after a quiet spell can take up to `idle_poll_seconds` to start.
+   - `active_hours` (default `07:00-19:00`) / `timezone` (default `America/Los_Angeles`): the agent makes no requests
+     outside these hours, so jobs queued overnight print when the hours start. Leave `active_hours` blank to run
+     around the clock; a window like `22:00-06:00` crosses midnight.
    - `quality`: `draft` (default, saves toner), `normal` or `high`. Printers without a draft mode print normally.
 4. Start it. The log shows the printer it chose.
 
