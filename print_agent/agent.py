@@ -5,7 +5,7 @@ queue pointed at the network printer. The printer is found by its Bonjour/mDNS a
 finds it), so its IP address can change; set printer_url to skip discovery.
 
 Server API (Authorization: Bearer <token>):
-  POST {server_url}/api/print-agent/claim       {version, printer, printers} -> {job: {id, title, url} | null}
+  POST {server_url}/api/print-agent/claim       {version, printer, printers, heartbeat} -> {job: {id, title, url} | null}
   POST {server_url}/api/print-agent/jobs/{id}   {status: printed|failed, error?, printer?}
 """
 
@@ -18,12 +18,14 @@ import time
 import requests
 from zeroconf import IPVersion, ServiceBrowser, ServiceListener, Zeroconf
 
-VERSION = "0.1.3"
+VERSION = "0.2.0"
 OPTIONS_FILE = "/data/options.json"
 QUEUE = "agent"
 JOB_PDF = "/tmp/print-job.pdf"
 PRINT_TIMEOUT_S = 300
 REDISCOVER_EVERY_S = 600
+ACTIVE_WINDOW_S = 600  # poll fast for this long after a job, then fall back to idle_poll_seconds
+HEARTBEAT_EVERY_S = 50  # the server only stores the heartbeat when asked to, saving a write per poll
 QUALITY = {"draft": "3", "normal": "4", "high": "5"}  # IPP print-quality values
 
 
@@ -216,6 +218,9 @@ def main():
     printer = None  # {name, model, uri}
     seen = []
     last_discovery = 0.0
+    last_job = time.time()  # start in the fast window, so a job queued while restarting goes out quickly
+    last_heartbeat = 0.0
+    last_reported = None
 
     while True:
         try:
@@ -237,16 +242,25 @@ def main():
                             else f"None match printer_name '{opts['printer_name']}'.")
                 printer = chosen
 
+            printer_name = printer["name"] if printer else None
+            reported = (printer_name, tuple(seen))
+            heartbeat = reported != last_reported or time.time() - last_heartbeat >= HEARTBEAT_EVERY_S
             r = session.post(
                 api + "/claim",
-                json={"version": VERSION, "printer": printer["name"] if printer else None, "printers": seen},
+                json={"version": VERSION, "printer": printer_name, "printers": seen, "heartbeat": heartbeat},
                 timeout=30,
             )
             r.raise_for_status()
+            if heartbeat:
+                last_heartbeat = time.time()
+                last_reported = reported
             job = r.json().get("job")
             if not job:
-                time.sleep(opts["poll_seconds"])
+                active = time.time() - last_job < ACTIVE_WINDOW_S
+                time.sleep(opts["poll_seconds"] if active else opts.get("idle_poll_seconds") or 30)
                 continue
+
+            last_job = time.time()
 
             log(f"Job {job['id']}: {job['title']}")
             try:

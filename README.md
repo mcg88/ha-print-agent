@@ -19,6 +19,9 @@ a fixed IP address.
      network; the **Log** tab lists every printer found.
    - `printer_url`: optional, skips discovery (e.g. `ipp://192.168.1.50:631/ipp/print`).
    - `color`: off (default) prints in grayscale; turn on to print in color.
+   - `poll_seconds` (default 5) / `idle_poll_seconds` (default 30): how often it checks for jobs - every
+     `poll_seconds` for 10 minutes after a job (and after starting), otherwise every `idle_poll_seconds`. The
+     first print after a quiet spell can take up to `idle_poll_seconds` to start.
    - `quality`: `draft` (default, saves toner), `normal` or `high`. Printers without a draft mode print normally.
 4. Start it. The log shows the printer it chose.
 
@@ -26,7 +29,8 @@ a fixed IP address.
 
 All requests send `Authorization: Bearer <token>`.
 
-- `POST {server_url}/api/print-agent/claim` with `{version, printer, printers}` - heartbeat; returns
+- `POST {server_url}/api/print-agent/claim` with `{version, printer, printers, heartbeat}` - `heartbeat` (about once a minute,
+  or when the printer changes) asks the server to record the agent's status; returns
   `{job: {id, title, url}}` for the next queued job (`url` is a short-lived link to the PDF) or `{job: null}`.
 - `POST {server_url}/api/print-agent/jobs/{id}` with `{status: "printed" | "failed", error?, printer?}`.
 
